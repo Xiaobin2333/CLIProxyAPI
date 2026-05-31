@@ -82,6 +82,15 @@ force-model-prefix: false
 # Default is false (disabled).
 passthrough-headers: false
 
+# Short-circuit cheap warmup probes locally instead of forwarding to upstream.
+# Currently handles Claude /v1/messages requests that match the exact pattern:
+#   messages == [{"role":"user","content":"hi"}] AND max_tokens <= 16 AND stream != true.
+# When enabled, the proxy returns a canned 200 "Hi" Anthropic message without
+# spending an upstream credential. Useful when monitoring/ping traffic is
+# triggering organization bans. Disabled by default.
+probe-intercept:
+  enabled: false
+
 # Number of times to retry a request. Retries will occur if the HTTP response code is 403, 408, 500, 502, 503, or 504.
 request-retry: 3
 
