@@ -196,6 +196,11 @@ func PassthroughHeadersEnabled(cfg *config.SDKConfig) bool {
 	return cfg != nil && cfg.PassthroughHeaders
 }
 
+// ProbeInterceptEnabled returns whether local interception of cheap warmup probes is on.
+func ProbeInterceptEnabled(cfg *config.SDKConfig) bool {
+	return cfg != nil && cfg.ProbeIntercept.Enabled
+}
+
 func requestExecutionMetadata(ctx context.Context) map[string]any {
 	// Idempotency-Key is an optional client-supplied header used to correlate retries.
 	// Only include it if the client explicitly provides it.

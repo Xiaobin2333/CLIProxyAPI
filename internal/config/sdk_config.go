@@ -51,6 +51,17 @@ type SDKConfig struct {
 	// NonStreamKeepAliveInterval controls how often blank lines are emitted for non-streaming responses.
 	// <= 0 disables keep-alives. Value is in seconds.
 	NonStreamKeepAliveInterval int `yaml:"nonstream-keepalive-interval,omitempty" json:"nonstream-keepalive-interval,omitempty"`
+
+	// ProbeIntercept short-circuits low-cost client warmup probes (e.g. `messages:[{role:"user",content:"hi"}]`
+	// with `max_tokens<=16`) by replying locally instead of forwarding to upstream. Useful to stop
+	// monitoring/ping traffic from burning real credentials. Disabled by default.
+	ProbeIntercept ProbeInterceptConfig `yaml:"probe-intercept,omitempty" json:"probe-intercept,omitempty"`
+}
+
+// ProbeInterceptConfig configures local interception of cheap warmup probes.
+type ProbeInterceptConfig struct {
+	// Enabled toggles probe interception. Default false.
+	Enabled bool `yaml:"enabled" json:"enabled"`
 }
 
 // StreamingConfig holds server streaming behavior configuration.
