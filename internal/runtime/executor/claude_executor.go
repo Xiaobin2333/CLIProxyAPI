@@ -1240,7 +1240,9 @@ func remapOAuthToolNames(body []byte) ([]byte, map[string]string) {
 	// "tool_1_call" -> "Tool1Call") from creating duplicate upstream tool names
 	// (which the reverse map could not unambiguously restore); the loser keeps its
 	// original name. `preservedTools` from PR #3214 keeps typed built-ins
-	// (and any other non-"custom" typed entries) out of the rename path.
+	// (and any other non-"custom" typed entries) out of the rename path — this
+	// supersedes PR #3665's looser `builtinTools` heuristic with PR #3214's exact
+	// "real built-in type" predicate, which the PR #3665 author explicitly defers to.
 	produced := map[string]bool{}
 	if tools := gjson.GetBytes(body, "tools"); tools.Exists() && tools.IsArray() {
 		tools.ForEach(func(_, tool gjson.Result) bool {
@@ -1250,6 +1252,10 @@ func remapOAuthToolNames(body []byte) ([]byte, map[string]string) {
 			return true
 		})
 	}
+
+	// renameOnce resolves the upstream name for a client tool name once per request and
+	// memoizes it, so tool_choice and message references stay consistent with the tools
+	// array (collision-aware via `produced`, built-in-safe via `builtinTools`).
 	forwardMap := map[string]string{}
 	renameOnce := func(name string) (string, bool) {
 		if fn, ok := forwardMap[name]; ok {
