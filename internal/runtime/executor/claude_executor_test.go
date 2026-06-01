@@ -2689,6 +2689,33 @@ func TestRemapOAuthToolNames_TitleCaseCollision_NoDuplicate(t *testing.T) {
 	}
 }
 
+// TestRemapOAuthToolNames_CustomTypedSnakeCase_StrippedAndRenamed locks in the
+// merged PR #3214 + PR #3665 behavior: a Bifrost/OpenAI-translated
+// type:"custom" wrapper with a snake_case name like browser_navigate must have
+// BOTH the synthetic type field stripped AND the name cloaked to TitleCase via
+// the generic fallback, so the upstream request looks like a real Claude Code
+// custom tool call.
+func TestRemapOAuthToolNames_CustomTypedSnakeCase_StrippedAndRenamed(t *testing.T) {
+	body := []byte(`{"tools":[{"type":"custom","name":"browser_navigate","input_schema":{"type":"object","properties":{"url":{"type":"string"}}}}],"tool_choice":{"type":"tool","name":"browser_navigate"},"messages":[{"role":"assistant","content":[{"type":"tool_use","id":"toolu_01","name":"browser_navigate","input":{"url":"https://example.com"}}]}]}`)
+
+	out, reverseMap := remapOAuthToolNames(body)
+	if got := gjson.GetBytes(out, "tools.0.name").String(); got != "BrowserNavigate" {
+		t.Fatalf("tools.0.name = %q, want %q", got, "BrowserNavigate")
+	}
+	if gjson.GetBytes(out, "tools.0.type").Exists() {
+		t.Fatalf("tools.0.type should be removed for type:custom tools, got %q", gjson.GetBytes(out, "tools.0.type").String())
+	}
+	if got := gjson.GetBytes(out, "tool_choice.name").String(); got != "BrowserNavigate" {
+		t.Fatalf("tool_choice.name = %q, want %q", got, "BrowserNavigate")
+	}
+	if got := gjson.GetBytes(out, "messages.0.content.0.name").String(); got != "BrowserNavigate" {
+		t.Fatalf("messages.0.content.0.name = %q, want %q", got, "BrowserNavigate")
+	}
+	if reverseMap["BrowserNavigate"] != "browser_navigate" {
+		t.Fatalf("reverseMap[BrowserNavigate] = %q, want browser_navigate", reverseMap["BrowserNavigate"])
+	}
+}
+
 // TestRemapOAuthToolNames_UntypedCustomNamedLikeBuiltin_Renamed verifies that a
 // custom tool whose name merely matches an Anthropic built-in (e.g. "web_search")
 // but is declared WITHOUT a built-in "type" (only name/input_schema, as the OpenAI

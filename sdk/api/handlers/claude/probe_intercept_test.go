@@ -33,44 +33,118 @@ func TestShouldInterceptHiProbe_DisabledByDefault(t *testing.T) {
 }
 
 func TestShouldInterceptHiProbe_RejectsStreaming(t *testing.T) {
-	body := []byte(`{"model":"c","messages":[{"role":"user","content":"hi"}],"max_tokens":16,"stream":true}`)
+	body := []byte(`{"model":"claude-haiku-4-5-20251001","messages":[{"role":"user","content":"hi"}],"max_tokens":16,"stream":true}`)
 	if shouldInterceptHiProbe(enabledCfg(), body) {
 		t.Fatal("streaming request must not be intercepted")
 	}
 }
 
 func TestShouldInterceptHiProbe_RejectsLargeMaxTokens(t *testing.T) {
-	body := []byte(`{"model":"c","messages":[{"role":"user","content":"hi"}],"max_tokens":1024}`)
+	body := []byte(`{"model":"claude-haiku-4-5-20251001","messages":[{"role":"user","content":"hi"}],"max_tokens":1024}`)
 	if shouldInterceptHiProbe(enabledCfg(), body) {
 		t.Fatal("max_tokens=1024 must not be intercepted")
 	}
 }
 
 func TestShouldInterceptHiProbe_RejectsNoMaxTokens(t *testing.T) {
-	body := []byte(`{"model":"c","messages":[{"role":"user","content":"hi"}]}`)
+	body := []byte(`{"model":"claude-haiku-4-5-20251001","messages":[{"role":"user","content":"hi"}]}`)
 	if shouldInterceptHiProbe(enabledCfg(), body) {
 		t.Fatal("missing max_tokens must not be intercepted")
 	}
 }
 
 func TestShouldInterceptHiProbe_RejectsMultipleMessages(t *testing.T) {
-	body := []byte(`{"model":"c","messages":[{"role":"user","content":"hi"},{"role":"assistant","content":"hello"}],"max_tokens":16}`)
+	body := []byte(`{"model":"claude-haiku-4-5-20251001","messages":[{"role":"user","content":"hi"},{"role":"assistant","content":"hello"}],"max_tokens":16}`)
 	if shouldInterceptHiProbe(enabledCfg(), body) {
 		t.Fatal("multi-message conversations must not be intercepted")
 	}
 }
 
 func TestShouldInterceptHiProbe_RejectsNonHiContent(t *testing.T) {
-	body := []byte(`{"model":"c","messages":[{"role":"user","content":"hello"}],"max_tokens":16}`)
+	body := []byte(`{"model":"claude-haiku-4-5-20251001","messages":[{"role":"user","content":"hello"}],"max_tokens":16}`)
 	if shouldInterceptHiProbe(enabledCfg(), body) {
 		t.Fatal("non-'hi' content must not be intercepted")
 	}
 }
 
 func TestShouldInterceptHiProbe_RejectsStructuredContent(t *testing.T) {
-	body := []byte(`{"model":"c","messages":[{"role":"user","content":[{"type":"text","text":"hi"}]}],"max_tokens":16}`)
+	body := []byte(`{"model":"claude-haiku-4-5-20251001","messages":[{"role":"user","content":[{"type":"text","text":"hi"}]}],"max_tokens":16}`)
 	if shouldInterceptHiProbe(enabledCfg(), body) {
 		t.Fatal("array content must not be intercepted")
+	}
+}
+
+func TestShouldInterceptHiProbe_RejectsNonClaudeModel(t *testing.T) {
+	for _, m := range []string{"gpt-4", "gemini-2.5-pro", ""} {
+		body := []byte(`{"model":"` + m + `","messages":[{"role":"user","content":"hi"}],"max_tokens":16}`)
+		if shouldInterceptHiProbe(enabledCfg(), body) {
+			t.Fatalf("non-claude model %q must not be intercepted", m)
+		}
+	}
+}
+
+func TestShouldInterceptHiProbe_AcceptsAllClaudeFamilies(t *testing.T) {
+	for _, m := range []string{
+		"claude-haiku-4-5-20251001",
+		"claude-sonnet-4-5-20250929",
+		"claude-sonnet-4-6",
+		"claude-opus-4-6",
+		"claude-opus-4-7",
+		"claude-opus-4-8",
+	} {
+		body := []byte(`{"model":"` + m + `","messages":[{"role":"user","content":"hi"}],"max_tokens":16}`)
+		if !shouldInterceptHiProbe(enabledCfg(), body) {
+			t.Fatalf("claude model %q should match the probe shape", m)
+		}
+	}
+}
+
+func TestShouldInterceptHiProbe_RejectsWhenSystemPresent(t *testing.T) {
+	body := []byte(`{"model":"claude-haiku-4-5-20251001","system":"You are helpful.","messages":[{"role":"user","content":"hi"}],"max_tokens":16}`)
+	if shouldInterceptHiProbe(enabledCfg(), body) {
+		t.Fatal("request with system prompt must not be intercepted")
+	}
+}
+
+func TestShouldInterceptHiProbe_RejectsWhenToolsNonEmpty(t *testing.T) {
+	body := []byte(`{"model":"claude-haiku-4-5-20251001","tools":[{"name":"bash"}],"messages":[{"role":"user","content":"hi"}],"max_tokens":16}`)
+	if shouldInterceptHiProbe(enabledCfg(), body) {
+		t.Fatal("request with tools must not be intercepted")
+	}
+}
+
+func TestShouldInterceptHiProbe_RejectsWhenToolChoicePresent(t *testing.T) {
+	body := []byte(`{"model":"claude-haiku-4-5-20251001","tool_choice":{"type":"auto"},"messages":[{"role":"user","content":"hi"}],"max_tokens":16}`)
+	if shouldInterceptHiProbe(enabledCfg(), body) {
+		t.Fatal("request with tool_choice must not be intercepted")
+	}
+}
+
+func TestShouldInterceptHiProbe_RejectsNonNumericMaxTokens(t *testing.T) {
+	for _, body := range [][]byte{
+		[]byte(`{"model":"claude-haiku-4-5-20251001","messages":[{"role":"user","content":"hi"}],"max_tokens":"16"}`),
+		[]byte(`{"model":"claude-haiku-4-5-20251001","messages":[{"role":"user","content":"hi"}],"max_tokens":3.5}`),
+		[]byte(`{"model":"claude-haiku-4-5-20251001","messages":[{"role":"user","content":"hi"}],"max_tokens":null}`),
+	} {
+		if shouldInterceptHiProbe(enabledCfg(), body) {
+			t.Fatalf("non-integer max_tokens must not be intercepted: %s", body)
+		}
+	}
+}
+
+func TestShouldInterceptHiProbe_RejectsCaseAndWhitespace(t *testing.T) {
+	for _, content := range []string{"Hi", "HI", " hi", "hi ", "hi.", "Hi!"} {
+		body := []byte(`{"model":"claude-haiku-4-5-20251001","messages":[{"role":"user","content":"` + content + `"}],"max_tokens":16}`)
+		if shouldInterceptHiProbe(enabledCfg(), body) {
+			t.Fatalf("variant %q must not be intercepted (exact match only)", content)
+		}
+	}
+}
+
+func TestShouldInterceptHiProbe_AllowsEmptyToolsArray(t *testing.T) {
+	body := []byte(`{"model":"claude-haiku-4-5-20251001","tools":[],"messages":[{"role":"user","content":"hi"}],"max_tokens":16}`)
+	if !shouldInterceptHiProbe(enabledCfg(), body) {
+		t.Fatal("empty tools array should still match the probe shape")
 	}
 }
 

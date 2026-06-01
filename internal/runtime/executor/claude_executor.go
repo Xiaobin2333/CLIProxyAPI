@@ -1253,9 +1253,6 @@ func remapOAuthToolNames(body []byte) ([]byte, map[string]string) {
 		})
 	}
 
-	// renameOnce resolves the upstream name for a client tool name once per request and
-	// memoizes it, so tool_choice and message references stay consistent with the tools
-	// array (collision-aware via `produced`, built-in-safe via `builtinTools`).
 	forwardMap := map[string]string{}
 	renameOnce := func(name string) (string, bool) {
 		if fn, ok := forwardMap[name]; ok {

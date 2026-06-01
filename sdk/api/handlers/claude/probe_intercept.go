@@ -21,8 +21,31 @@ func shouldInterceptHiProbe(cfg *config.SDKConfig, rawJSON []byte) bool {
 	if stream := gjson.GetBytes(rawJSON, "stream"); stream.Exists() && stream.Type == gjson.True {
 		return false
 	}
+	if !strings.HasPrefix(gjson.GetBytes(rawJSON, "model").String(), "claude-") {
+		return false
+	}
+	for _, k := range [...]string{"tools", "system", "tool_choice", "metadata"} {
+		r := gjson.GetBytes(rawJSON, k)
+		if !r.Exists() || r.Type == gjson.Null {
+			continue
+		}
+		if r.Type == gjson.String && r.String() == "" {
+			continue
+		}
+		if r.IsArray() && len(r.Array()) == 0 {
+			continue
+		}
+		if r.IsObject() && len(r.Map()) == 0 {
+			continue
+		}
+		return false
+	}
 	maxTokens := gjson.GetBytes(rawJSON, "max_tokens")
-	if !maxTokens.Exists() || maxTokens.Int() <= 0 || maxTokens.Int() > 16 {
+	if !maxTokens.Exists() || maxTokens.Type != gjson.Number {
+		return false
+	}
+	mt := maxTokens.Int()
+	if mt <= 0 || mt > 16 || float64(mt) != maxTokens.Float() {
 		return false
 	}
 	messages := gjson.GetBytes(rawJSON, "messages")
@@ -41,7 +64,7 @@ func shouldInterceptHiProbe(cfg *config.SDKConfig, rawJSON []byte) bool {
 	if content.Type != gjson.String {
 		return false
 	}
-	return strings.EqualFold(strings.TrimSpace(content.String()), "hi")
+	return content.String() == "hi"
 }
 
 func writeHiProbeResponse(c *gin.Context, modelName string) {
